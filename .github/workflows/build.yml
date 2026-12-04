@@ -922,6 +922,13 @@ jobs:
           done
           echo "=== 优化配置应用完成 ==="
 
+      - name: 修复 SUSFS fs/stat.c（5.10.276 上下文漂移）
+        run: |
+          set -euo pipefail
+          echo "=== 修复 SUSFS fs/stat.c vfs_statx ==="
+          python3 "$GITHUB_WORKSPACE/fix_stat.py" "$KERNEL_ROOT/common/fs/stat.c"
+
+
 
       - name: 集成 NoMount 挂载元模块
         if: inputs.use_nomount
