@@ -906,6 +906,23 @@ jobs:
       - name: 备份基准 defconfig
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
+      - name: 应用性能优化（关闭调试插桩）
+        run: |
+          set -euo pipefail
+          echo "=== 应用性能优化：关闭调试/插桩配置 ==="
+          OPT_OFF="CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_DEBUG_LIST CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON CONFIG_KASAN CONFIG_KASAN_HW_TAGS CONFIG_KFENCE"
+          for c in $OPT_OFF; do
+            if grep -q "^${c}=y" "$DEFCONFIG"; then
+              sed -i "s/^${c}=y$/# ${c} is not set/" "$DEFCONFIG"; echo "  已关闭 $c"
+            elif grep -q "^# ${c} is not set" "$DEFCONFIG"; then
+              echo "  已关闭 $c"
+            else
+              echo "# ${c} is not set" >> "$DEFCONFIG"; echo "  追加关闭 $c"
+            fi
+          done
+          echo "=== 优化配置应用完成 ==="
+
+
       - name: 集成 NoMount 挂载元模块
         if: inputs.use_nomount
         working-directory: ${{ env.KERNEL_ROOT }}/common
