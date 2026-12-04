@@ -910,7 +910,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "=== 应用性能优化：关闭调试/插桩配置 ==="
-          OPT_OFF="CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_DEBUG_LIST CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON CONFIG_KASAN CONFIG_KASAN_HW_TAGS CONFIG_KFENCE"
+          OPT_OFF="CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_DEBUG_LIST CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON CONFIG_KASAN CONFIG_KASAN_HW_TAGS CONFIG_KFENCE CONFIG_BUG_ON_DATA_CORRUPTION"
           for c in $OPT_OFF; do
             if grep -q "^${c}=y" "$DEFCONFIG"; then
               sed -i "s/^${c}=y$/# ${c} is not set/" "$DEFCONFIG"; echo "  已关闭 $c"
@@ -920,6 +920,11 @@ jobs:
               echo "# ${c} is not set" >> "$DEFCONFIG"; echo "  追加关闭 $c"
             fi
           done
+          # 300Hz 定时器（降低输入延迟）
+          sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=300/' "$DEFCONFIG" 2>/dev/null || true
+          grep -q '^CONFIG_HZ_300=y' "$DEFCONFIG" || echo 'CONFIG_HZ_300=y' >> "$DEFCONFIG"
+          grep -q '^# CONFIG_HZ_250 is not set' "$DEFCONFIG" || echo '# CONFIG_HZ_250 is not set' >> "$DEFCONFIG"
+          echo "HZ: $(grep -E '^CONFIG_HZ' "$DEFCONFIG" | tr '\n' ' ')"
           echo "=== 优化配置应用完成 ==="
 
       - name: 修复 SUSFS fs/stat.c（5.10.276 上下文漂移）
