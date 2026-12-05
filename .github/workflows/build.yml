@@ -447,24 +447,24 @@ jobs:
       - name: 替换内核源码为 simple_lmk（5.10.168，含 MGLRU）
         if: ${{ inputs.use_slmk_mglru }}
         run: |
-          set -euo pipefail
+          set -eo pipefail
           cd "$KERNEL_ROOT"
-          echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/（保留其 build.config，abi 才匹配）==="
+          echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/ ==="
           rm -rf common
           git clone --depth=1 -b linux-5.10 https://github.com/kerneltoast/simple_lmk common
           test -f common/arch/arm64/configs/gki_defconfig
-          grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig && echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"
+          if grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig; then echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"; fi
           echo "== 安装系统工具 =="
           for p in make device-tree-compiler lz4 zstd libelf-dev dwarves; do dpkg -s "$p" >/dev/null 2>&1 || sudo apt-get install -y "$p" >/dev/null 2>&1 || true; done
-          echo "== 软链系统工具 + 预置 clang 进 build-tools 目录（该目录在 PATH 首位）=="
+          echo "== 软链系统工具进 build-tools 目录（该目录在 PATH 首位）=="
           BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
           for t in make gcc g++ cc ld as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env sh aarch64-linux-gnu-gcc aarch64-linux-gnu-ld arm-linux-gnueabi-gcc; do
-            src="$(command -v $t 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t"; fi
+            src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t" || true; fi
           done
-          echo "== clang 实际位置（工具链缓存 kernel-build-tools）=="
-          CD="$GITHUB_WORKSPACE/kernel-build-tools/linux-x86/bin"; echo "CD files: $(ls "$CD" 2>/dev/null | wc -l)"; ls "$CD" 2>/dev/null | grep -iE "^clang$|^ld.lld|^llvm-(ar|nm|objcopy|objdump|strip)" | head
-          for f in clang clang++ ld.lld lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-strip llvm-readelf llvm-as llvm-objcopy; do if [ -e "$CD/$f" ] && [ ! -e "$BD/$f" ]; then ln -sf "$CD/$f" "$BD/$f"; fi; done
-          echo "BD=$(ls "$BD" | wc -l) files; BD clang -> $(readlink -f "$BD/clang" 2>/dev/null || echo MISSING)"
+          echo "== 软链预置 clang/llvm（工具链缓存 kernel-build-tools）进 build-tools 目录 =="
+          CD="$GITHUB_WORKSPACE/kernel-build-tools/linux-x86/bin"; echo "CD files: $(ls "$CD" 2>/dev/null | wc -l)"
+          if [ -d "$CD" ]; then for f in "$CD"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi
+          echo "BD files: $(ls "$BD" 2>/dev/null | wc -l)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang || true)"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
 
       - name: 应用 Stock Config 伪装
