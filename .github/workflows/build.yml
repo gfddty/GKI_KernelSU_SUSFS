@@ -449,20 +449,23 @@ jobs:
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT"
-          echo "=== 保存 AOSP build.config.*（v3 验证可用：正确 clang r416183b / build-tools 路径）==="
           rm -rf /tmp/aospcfg; mkdir -p /tmp/aospcfg; cp -f common/build.config.* /tmp/aospcfg/ 2>/dev/null || true
           echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/ ==="
           rm -rf common
           git clone --depth=1 -b linux-5.10 https://github.com/kerneltoast/simple_lmk common
           test -f common/arch/arm64/configs/gki_defconfig
           if grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig; then echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"; fi
-          echo "=== 用 AOSP build.config.* 覆盖（复用可用工具链/PATH；内核源码与 gki_defconfig 用 simple_lmk）==="
+          echo "=== 复用 AOSP build.config.*（正确 clang r416183b + build-tools PATH）==="
           cp -f /tmp/aospcfg/* common/ 2>/dev/null || true
-          echo "=== 为 AOSP build.config 引用但 simple_lmk 缺失的 abi 符号列表建空占位 ==="
+          echo "=== 关 BTF（避免 resolve_btfids 在旧树上撞 glibc __isoc23）==="
+          printf "\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
+          echo "=== 补 binutils(ld 等) 进 build-tools 目录，host 工具才能链接 ==="
+          for BD2 in "$KERNEL_ROOT/build/build-tools/path/linux-x86" "$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; do mkdir -p "$BD2"; for t in ld ld.bfd ld.gold ld.lld as ar nm objcopy objdump strip readelf ranlib; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD2/$t" ]; then ln -sf "$src" "$BD2/$t" || true; fi; done; done
+          echo "ld -> $(command -v ld || echo MISSING)"
+          echo "=== 为 AOSP build.config 引用的缺失 abi 列表建空占位 ==="
           mkdir -p common/android
-          for p in $(grep -rhoE "android/abi_gki_aarch64[a-z0-9_]*" common/build.config.gki.aarch64 common/build.config.common common/build.config.gki 2>/dev/null | sort -u); do if [ ! -e "common/$p" ]; then : > "common/$p"; echo "placeholder $p"; fi; done
-          for p in android/gki_system_dlkm_modules android/gki_aarch64_modules android/abi_gki_aarch64.xml; do if [ ! -e "common/$p" ]; then : > "common/$p"; echo "placeholder $p"; fi; done
-          echo "abi files now:"; ls common/android 2>/dev/null | grep abi_gki_aarch64 | head -40 || true
+          for p in $(grep -rhoE "android/abi_gki_aarch64[a-z0-9_]*" common/build.config.gki.aarch64 common/build.config.common common/build.config.gki 2>/dev/null | sort -u); do if [ ! -e "common/$p" ]; then : > "common/$p"; fi; done
+          for p in android/gki_system_dlkm_modules android/gki_aarch64_modules; do if [ ! -e "common/$p" ]; then : > "common/$p"; fi; done
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
 
       - name: 应用 Stock Config 伪装
