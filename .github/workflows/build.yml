@@ -84,6 +84,10 @@ on:
         required: false
         type: boolean
         default: false
+      safe_mode:
+        required: false
+        type: boolean
+        default: false
       supp_op:
         required: false
         type: boolean
@@ -958,6 +962,8 @@ jobs:
               echo "# ${c} is not set" >> "$DEFCONFIG"; echo "  追加关闭 $c"
             fi
           done
+          SAFE="${{ inputs.safe_mode }}"
+          if [ "$SAFE" != "true" ]; then
           # 300Hz 定时器（降低输入延迟）
           sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=300/' "$DEFCONFIG" 2>/dev/null || true
           grep -q '^CONFIG_HZ_300=y' "$DEFCONFIG" || echo 'CONFIG_HZ_300=y' >> "$DEFCONFIG"
@@ -973,6 +979,7 @@ jobs:
           sed -i 's/^# CONFIG_KSM is not set/CONFIG_KSM=y/' "$DEFCONFIG" 2>/dev/null || true
           grep -q '^CONFIG_KSM=y' "$DEFCONFIG" || echo 'CONFIG_KSM=y' >> "$DEFCONFIG"
           echo "KSM line: $(grep -E '^CONFIG_KSM' "$DEFCONFIG" | tr '\n' ' ')"
+          fi
           echo "=== 优化配置应用完成 ==="
 
       - name: 修复 SUSFS fs/stat.c（5.10.276 上下文漂移）
@@ -982,6 +989,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/fix_stat.py" "$KERNEL_ROOT/common/fs/stat.c"
 
       - name: 应用常用性能优化补丁集（GKID，非致命）
+        if: ${{ !inputs.safe_mode }}
         run: |
           set -euo pipefail
           cd "$KERNEL_ROOT/common"
@@ -999,6 +1007,7 @@ jobs:
           echo "GKID patches applied=$APPLIED skipped=$SKIPPED"
 
       - name: 应用 WildKernels 额外性能补丁（非致命）
+        if: ${{ !inputs.safe_mode }}
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT/common"
@@ -1776,6 +1785,14 @@ jobs:
             fi
           fi
 
+      - name: 修正启动必需配置（兜底）
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -eo pipefail
+          K=common/scripts/config
+          $K --file "$DEFCONFIG" -e DEVTMPFS -e DEVTMPFS_MOUNT -e SYSVIPC -e POSIX_MQUEUE -e PID_NS -e BPF_STREAM_PARSER -d TRIM_UNUSED_KSYMS || true
+          $K --file "$DEFCONFIG" --set-str UNUSED_KSYMS_WHITELIST "" || true
+          echo "boot-critical: $(grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|POSIX_MQUEUE|PID_NS|BPF_STREAM_PARSER)=' "$DEFCONFIG" | tr '\n' ' ')"
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
