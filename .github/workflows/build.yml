@@ -456,15 +456,19 @@ jobs:
           if grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig; then echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"; fi
           echo "== 安装系统工具 =="
           for p in make device-tree-compiler lz4 zstd libelf-dev dwarves; do dpkg -s "$p" >/dev/null 2>&1 || sudo apt-get install -y "$p" >/dev/null 2>&1 || true; done
-          echo "== 软链系统工具进 build-tools 目录（该目录在 PATH 首位）=="
           BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
           for t in make gcc g++ cc ld as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env sh aarch64-linux-gnu-gcc aarch64-linux-gnu-ld arm-linux-gnueabi-gcc; do
             src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t" || true; fi
           done
-          echo "== 软链预置 clang/llvm（工具链缓存 kernel-build-tools）进 build-tools 目录 =="
-          CD="$GITHUB_WORKSPACE/kernel-build-tools/linux-x86/bin"; echo "CD files: $(ls "$CD" 2>/dev/null | wc -l)"
-          if [ -d "$CD" ]; then for f in "$CD"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi
-          echo "BD files: $(ls "$BD" 2>/dev/null | wc -l)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang || true)"
+          echo "== 定位可用的 clang 工具链并全部软链进 build-tools 目录 =="
+          echo "prebuilts/clang dirs:"; ls "$KERNEL_ROOT/prebuilts/clang/host/linux-x86" 2>/dev/null || true
+          echo "workspace 顶层:"; ls "$GITHUB_WORKSPACE" 2>/dev/null | head -40 || true
+          CLBIN=""
+          for d in "$KERNEL_ROOT"/prebuilts/clang/host/linux-x86/*/bin; do if [ -x "$d/clang" ]; then CLBIN="$d"; break; fi; done
+          if [ -z "$CLBIN" ]; then for d in "$GITHUB_WORKSPACE"/kernel-build-tools/*/bin "$GITHUB_WORKSPACE"/kernel-build-tools/linux-x86/bin; do if [ -x "$d/clang" ]; then CLBIN="$d"; break; fi; done; fi
+          echo "CLBIN=$CLBIN"
+          if [ -n "$CLBIN" ]; then for f in "$CLBIN"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi
+          echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang || true)"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
 
       - name: 应用 Stock Config 伪装
