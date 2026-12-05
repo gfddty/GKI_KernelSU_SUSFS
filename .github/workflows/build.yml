@@ -1869,6 +1869,14 @@ jobs:
           for c in CONFIG_MQ_IOSCHED_KYBER CONFIG_IOSCHED_BFQ CONFIG_IOSCHED_DEADLINE; do setcfg "$c" y; done
           echo "=== 10) 关键项校验（必须全对，否则会卡logo）==="
           grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|PID_NS|POSIX_MQUEUE|MODULES|KSU|KSU_SUSFS)=|^# CONFIG_TRIM_UNUSED_KSYMS|^CONFIG_HZ=|^CONFIG_DEFAULT_TCP_CONG|^CONFIG_ZRAM=|^CONFIG_ZSMALLOC=|^CONFIG_KSM=' "$D" || true
+      - name: 最终 HZ=250（编译前，覆盖所有来源）
+        working-directory: ${{ env.KERNEL_ROOT }}
+        run: |
+          set -eo pipefail
+          K=common/scripts/config
+          $K --file "$DEFCONFIG" --set-val HZ 250 || true
+          $K --file "$DEFCONFIG" -e HZ_250 -d HZ_300 -d HZ_100 -d HZ_1000 || true
+          echo "HZ now: $(grep -E '^CONFIG_HZ' "$DEFCONFIG" | tr '\n' ' ')"
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
