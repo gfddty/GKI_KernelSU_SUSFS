@@ -458,7 +458,7 @@ jobs:
           echo "=== 复用 AOSP build.config.*（正确 clang r416183b + build-tools PATH）==="
           cp -f /tmp/aospcfg/* common/ 2>/dev/null || true
           echo "=== 关 BTF（避免 resolve_btfids 在旧树上撞 glibc __isoc23）==="
-          printf "\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
+          printf "\nCONFIG_LRU_GEN=y\nCONFIG_LRU_GEN_ENABLED=y\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
           echo "=== 补 binutils(ld 等) 进 build-tools 目录，host 工具才能链接 ==="
           for BD2 in "$KERNEL_ROOT/build/build-tools/path/linux-x86" "$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; do mkdir -p "$BD2"; for t in ld ld.bfd ld.gold ld.lld as ar nm objcopy objdump strip readelf ranlib; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD2/$t" ]; then ln -sf "$src" "$BD2/$t" || true; fi; done; done
           echo "ld -> $(command -v ld || echo MISSING)"
