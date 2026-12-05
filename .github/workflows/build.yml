@@ -1815,14 +1815,14 @@ jobs:
           $K --file "$DEFCONFIG" -e DEVTMPFS -e DEVTMPFS_MOUNT -e SYSVIPC -e POSIX_MQUEUE -e PID_NS -e BPF_STREAM_PARSER -d TRIM_UNUSED_KSYMS || true
           $K --file "$DEFCONFIG" --set-str UNUSED_KSYMS_WHITELIST "" || true
           echo "boot-critical: $(grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|POSIX_MQUEUE|PID_NS|BPF_STREAM_PARSER)=' "$DEFCONFIG" | tr '\n' ' ')"
-      - name: 使用原版 phantom 配置作为基座（仅安全优化）
+      - name: 原版配置为基座 + 全量优化（保留 TRIM 关闭，保证可开机）
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT"
           D=common/arch/arm64/configs/gki_defconfig
-          echo "=== 用原版能开机的 .config 覆盖 gki_defconfig ==="
+          echo "=== 1) 用你原版能开机的 .config 作为基座 ==="
           cp "$GITHUB_WORKSPACE/config/base-phantom-5.10.269.config" "$D"
-          echo "=== 关掉 KMI 符号裁剪（TRIM_UNUSED_KSYMS 删符号 -> vendor 模块加载失败 -> 卡 logo）==="
+          echo "=== 2) 关 KMI 符号裁剪（必须！否则 vendor 模块加载失败=卡logo）==="
           sed -i 's/^CONFIG_TRIM_UNUSED_KSYMS=y/# CONFIG_TRIM_UNUSED_KSYMS is not set/' "$D" || true
           grep -q '^# CONFIG_TRIM_UNUSED_KSYMS is not set' "$D" || echo '# CONFIG_TRIM_UNUSED_KSYMS is not set' >> "$D"
           sed -i '/^CONFIG_UNUSED_KSYMS_WHITELIST=/d' "$D" || true
@@ -1831,16 +1831,38 @@ jobs:
           done
           echo "TRIM_NONLISTED_KMI=0" >> "$GITHUB_ENV"
           echo "KMI_ENFORCED=0" >> "$GITHUB_ENV"
-          echo "=== 仅安全优化：关调试插桩 + HZ=300 ==="
-          for c in CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_KASAN CONFIG_KFENCE CONFIG_DEBUG_LIST CONFIG_BUG_ON_DATA_CORRUPTION CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON; do
-            if grep -q "^${c}=y" "$D"; then sed -i "s/^${c}=y$/# ${c} is not set/" "$D"; echo "  off $c"; fi
-          done
-          sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=300/' "$D" || true
-          sed -i 's/^CONFIG_HZ_250=y/# CONFIG_HZ_250 is not set/' "$D" || true
-          sed -i 's/^# CONFIG_HZ_300 is not set/CONFIG_HZ_300=y/' "$D" || true
-          grep -q '^CONFIG_HZ_300=y' "$D" || echo 'CONFIG_HZ_300=y' >> "$D"
-          echo "=== 关键项校验 ==="
-          grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|PID_NS|POSIX_MQUEUE|MODULES)=|^# CONFIG_TRIM_UNUSED_KSYMS|^CONFIG_HZ=|^CONFIG_KSU=|^CONFIG_KSU_SUSFS=' "$D" || true
+          setcfg() { k="$1"; v="$2"; if grep -q "^${k}=" "$D"; then sed -i "s|^${k}=.*|${k}=${v}|" "$D"; elif grep -q "^# ${k} is not set" "$D"; then sed -i "s|^# ${k} is not set|${k}=${v}|" "$D"; else echo "${k}=${v}" >> "$D"; fi; }
+          offcfg() { k="$1"; if grep -q "^${k}=y" "$D"; then sed -i "s|^${k}=y|# ${k} is not set|" "$D"; fi; }
+          echo "=== 3) 关调试/插桩（性能）==="
+          for c in CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_KASAN CONFIG_KFENCE CONFIG_DEBUG_LIST CONFIG_BUG_ON_DATA_CORRUPTION CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON; do offcfg "$c"; done
+          echo "=== 4) HZ=300 ==="
+          setcfg CONFIG_HZ 300; offcfg CONFIG_HZ_250; setcfg CONFIG_HZ_300 y
+          echo "=== 5) KSM + THP ALWAYS ==="
+          setcfg CONFIG_KSM y
+          setcfg CONFIG_TRANSPARENT_HUGEPAGE y
+          setcfg CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS y
+          offcfg CONFIG_TRANSPARENT_HUGEPAGE_MADVISE
+          echo "=== 6) ZRAM + ZSMALLOC + 压缩算法（默认 lz4kd）==="
+          setcfg CONFIG_ZRAM y; setcfg CONFIG_ZSMALLOC y
+          setcfg CONFIG_ZRAM_WRITEBACK y
+          for c in CONFIG_CRYPTO_LZ4 CONFIG_CRYPTO_LZ4HC CONFIG_CRYPTO_ZSTD CONFIG_CRYPTO_LZO CONFIG_CRYPTO_842 CONFIG_CRYPTO_LZ4K CONFIG_CRYPTO_LZ4KD CONFIG_CRYPTO_LZ4K_OPLUS; do setcfg "$c" y; done
+          setcfg CONFIG_LZ4K_COMPRESS y; setcfg CONFIG_LZ4K_DECOMPRESS y
+          setcfg CONFIG_LZ4KD_COMPRESS y; setcfg CONFIG_LZ4KD_DECOMPRESS y
+          setcfg CONFIG_842_COMPRESS y; setcfg CONFIG_842_DECOMPRESS y
+          setcfg CONFIG_ZRAM_DEF_COMP_LZ4KD y
+          for c in CONFIG_ZRAM_DEF_COMP_LZ4 CONFIG_ZRAM_DEF_COMP_LZ4HC CONFIG_ZRAM_DEF_COMP_LZO CONFIG_ZRAM_DEF_COMP_ZSTD CONFIG_ZRAM_DEF_COMP_842 CONFIG_ZRAM_DEF_COMP_LZ4K CONFIG_ZRAM_DEF_COMP_LZ4K_OPLUS CONFIG_ZRAM_DEF_COMP_LZORLE CONFIG_ZRAM_DEF_COMP_DEFLATE; do offcfg "$c"; done
+          setcfg CONFIG_ZRAM_DEF_COMP '"lz4kd"'
+          echo "=== 7) BBRv3 默认 ==="
+          setcfg CONFIG_TCP_CONG_ADVANCED y; setcfg CONFIG_TCP_CONG_BBR y; setcfg CONFIG_TCP_CONG_BBR3 y
+          setcfg CONFIG_DEFAULT_BBR3 y; offcfg CONFIG_DEFAULT_BBR
+          setcfg CONFIG_DEFAULT_TCP_CONG '"bbr3"'
+          echo "=== 8) 网络增强：队列 + IPSet + TPROXY/TTL + WireGuard + CIFS ==="
+          for c in CONFIG_NET_SCH_FQ CONFIG_NET_SCH_FQ_CODEL CONFIG_NET_SCH_CAKE CONFIG_NET_SCH_HTB CONFIG_NET_SCH_PRIO CONFIG_NETFILTER_XT_TARGET_TPROXY CONFIG_NETFILTER_XT_TARGET_TPROXY CONFIG_IP_NF_TARGET_TTL CONFIG_WIREGUARD CONFIG_CIFS CONFIG_NETFILTER_XT_SET; do setcfg "$c" y; done
+          for c in CONFIG_IP_SET CONFIG_IP_SET_BITMAP_IP CONFIG_IP_SET_BITMAP_IPMAC CONFIG_IP_SET_BITMAP_PORT CONFIG_IP_SET_HASH_IP CONFIG_IP_SET_HASH_IPMARK CONFIG_IP_SET_HASH_IPPORT CONFIG_IP_SET_HASH_IPPORTIP CONFIG_IP_SET_HASH_IPPORTNET CONFIG_IP_SET_HASH_IPMAC CONFIG_IP_SET_HASH_MAC CONFIG_IP_SET_HASH_NETPORTNET CONFIG_IP_SET_HASH_NET CONFIG_IP_SET_HASH_NETNET CONFIG_IP_SET_HASH_NETPORT CONFIG_IP_SET_HASH_NETIFACE CONFIG_IP_SET_LIST_SET; do setcfg "$c" y; done
+          echo "=== 9) IO 调度 ==="
+          for c in CONFIG_MQ_IOSCHED_KYBER CONFIG_IOSCHED_BFQ CONFIG_IOSCHED_DEADLINE; do setcfg "$c" y; done
+          echo "=== 10) 关键项校验（必须全对，否则会卡logo）==="
+          grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|PID_NS|POSIX_MQUEUE|MODULES|KSU|KSU_SUSFS)=|^# CONFIG_TRIM_UNUSED_KSYMS|^CONFIG_HZ=|^CONFIG_DEFAULT_TCP_CONG|^CONFIG_ZRAM=|^CONFIG_ZSMALLOC=|^CONFIG_KSM=' "$D" || true
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
