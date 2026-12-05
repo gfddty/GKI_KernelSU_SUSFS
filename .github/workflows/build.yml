@@ -933,6 +933,14 @@ jobs:
           git clone --depth 1 https://github.com/ravindu644/Droidspaces-OSS.git /tmp/Droidspaces-OSS
           echo "DROIDSPACES_PATCHES=/tmp/Droidspaces-OSS/Documentation/resources/kernel-patches/GKI" >> $GITHUB_ENV
 
+      - name: 补齐 build-tools 的 ld（消除 BBG clean 阶段 ld 缺失噪声）
+        run: |
+          for BD2 in "$KERNEL_ROOT/build/build-tools/path/linux-x86" "$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; do
+            mkdir -p "$BD2" 2>/dev/null || true
+            for t in ld ld.bfd ld.gold as ar nm objcopy objdump strip readelf; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD2/$t" ]; then ln -sf "$src" "$BD2/$t" 2>/dev/null || true; fi; done
+            if [ -e "$BD2/ld.lld" ] && [ ! -e "$BD2/ld" ]; then ln -sf "$BD2/ld.lld" "$BD2/ld" 2>/dev/null || true; fi
+            echo "$BD2 : ld=$(readlink -f "$BD2/ld" 2>/dev/null || echo MISSING)"
+          done
       - name: 备份基准 defconfig
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
