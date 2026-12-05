@@ -463,6 +463,16 @@ jobs:
           done
           grep -n '^PATH=' common/build.config.common || true
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
+          echo "== 补齐 build-tools 目录里的 coreutils =="
+          BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"
+          mkdir -p "$BD"
+          for t in nproc readlink realpath rm cp mv mkdir rmdir cat sed awk grep find sort uniq head tail cut tr wc tee touch chmod ln install tar gzip bzip2 xz lz4 python3 bc bison flex diff patch; do
+            src="$(command -v $t 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t"; fi
+          done
+          echo "BD tools: $(ls "$BD" | wc -l)"
+          echo "== 兜底：给 build.sh 的 PATH 追加 coreutils 目录 =="
+          sed -i -E 's|(export +PATH=.*)$|\1:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin|; s|(^PATH=.*)$|\1:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin|' build/build.sh || true
+          grep -nE "^ *export +PATH=|^PATH=" build/build.sh | head || true
 
       - name: 应用 Stock Config 伪装
         run: |
