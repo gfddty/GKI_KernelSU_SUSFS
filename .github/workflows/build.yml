@@ -457,7 +457,9 @@ jobs:
           printf "\nCONFIG_LRU_GEN_ENABLED=y\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
           echo "== 工具链/工具软链进 build-tools 目录 =="
           BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
-          sudo apt-get install -y libncurses5 libtinfo5 >/dev/null 2>&1 || true; echo "ncurses5 installed"
+          sudo apt-get install -y libncurses5 libtinfo5 >/dev/null 2>&1 || true
+          for l in ncurses tinfo; do if [ -e /usr/lib/x86_64-linux-gnu/lib$l.so.6 ] && [ ! -e /usr/lib/x86_64-linux-gnu/lib$l.so.5 ]; then sudo ln -sf /usr/lib/x86_64-linux-gnu/lib$l.so.6 /usr/lib/x86_64-linux-gnu/lib$l.so.5; fi; done
+          echo "libncurses.so.5 prepared: $(ls -l /usr/lib/x86_64-linux-gnu/libncurses.so.5 2>/dev/null || echo missing)"
           for t in make gcc g++ cc ld ld.bfd as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env sh; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t" || true; fi; done
           for d in "$KERNEL_ROOT"/prebuilts-master/clang/host/linux-x86/*/bin "$KERNEL_ROOT"/prebuilts/clang/host/linux-x86/*/bin "$GITHUB_WORKSPACE"/kernel-build-tools/*/bin; do if [ -d "$d" ]; then for f in "$d"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi; done
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang | head -3 || true)"
