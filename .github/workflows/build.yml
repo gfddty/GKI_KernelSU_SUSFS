@@ -1814,6 +1814,12 @@ jobs:
           K=common/scripts/config
           $K --file "$DEFCONFIG" -e DEVTMPFS -e DEVTMPFS_MOUNT -e SYSVIPC -e POSIX_MQUEUE -e PID_NS -e BPF_STREAM_PARSER -d TRIM_UNUSED_KSYMS || true
           $K --file "$DEFCONFIG" --set-str UNUSED_KSYMS_WHITELIST "" || true
+          # 最终 HZ 强制 250（去掉任何 300）
+          sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=250/' "$DEFCONFIG" || true
+          sed -i 's/^CONFIG_HZ_300=y/# CONFIG_HZ_300 is not set/' "$DEFCONFIG" || true
+          sed -i 's/^# CONFIG_HZ_250 is not set/CONFIG_HZ_250=y/' "$DEFCONFIG" || true
+          grep -q '^CONFIG_HZ_250=y' "$DEFCONFIG" || echo 'CONFIG_HZ_250=y' >> "$DEFCONFIG"
+          echo "final HZ: $(grep -E '^CONFIG_HZ' "$DEFCONFIG" | tr '\n' ' ')"
           echo "boot-critical: $(grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|POSIX_MQUEUE|PID_NS|BPF_STREAM_PARSER)=' "$DEFCONFIG" | tr '\n' ' ')"
       - name: 原版配置为基座 + 全量优化（保留 TRIM 关闭，保证可开机）
         run: |
