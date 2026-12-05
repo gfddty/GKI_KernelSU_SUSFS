@@ -444,29 +444,22 @@ jobs:
           echo "REMOTE_BRANCH=$REMOTE_BRANCH" >> $GITHUB_ENV
           echo "TAG_FALLBACK=$TAG_FALLBACK" >> $GITHUB_ENV
 
-      - name: 替换内核源码为 simple_lmk（5.10.168，含 MGLRU）
+      - name: 使用 android13-5.10(5.10.245, 官方含 MGLRU) 作为内核源码
         if: ${{ inputs.use_slmk_mglru }}
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT"
-          rm -rf /tmp/aospcfg; mkdir -p /tmp/aospcfg; cp -f common/build.config.* /tmp/aospcfg/ 2>/dev/null || true
-          echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/ ==="
+          echo "=== 克隆 aosp-mirror/kernel_common @ android13-5.10-lts（含 MGLRU, 5.10.245）==="
           rm -rf common
-          git clone --depth=1 -b linux-5.10 https://github.com/kerneltoast/simple_lmk common
+          git clone --depth=1 -b android13-5.10-lts https://github.com/aosp-mirror/kernel_common common
           test -f common/arch/arm64/configs/gki_defconfig
-          if grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig; then echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"; fi
-          echo "=== 复用 AOSP build.config.*（正确 clang r416183b + build-tools PATH）==="
-          cp -f /tmp/aospcfg/* common/ 2>/dev/null || true
-          echo "=== 关 BTF（避免 resolve_btfids 在旧树上撞 glibc __isoc23）==="
-          printf "\nCONFIG_LRU_GEN=y\nCONFIG_LRU_GEN_ENABLED=y\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
-          echo "=== 补 binutils(ld 等) 进 build-tools 目录，host 工具才能链接 ==="
-          for BD2 in "$KERNEL_ROOT/build/build-tools/path/linux-x86" "$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; do mkdir -p "$BD2"; for t in ld ld.bfd ld.gold ld.lld as ar nm objcopy objdump strip readelf ranlib; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD2/$t" ]; then ln -sf "$src" "$BD2/$t" || true; fi; done; done
-          echo "ld -> $(command -v ld || echo MISSING)"
-          echo "=== 为 AOSP build.config 引用的缺失 abi 列表建空占位 ==="
-          mkdir -p common/android
-          for p in $(grep -rhoE "android/abi_gki_aarch64[a-z0-9_]*" common/build.config.gki.aarch64 common/build.config.common common/build.config.gki 2>/dev/null | sort -u); do if [ ! -e "common/$p" ]; then : > "common/$p"; fi; done
-          for p in android/gki_system_dlkm_modules android/gki_aarch64_modules; do if [ ! -e "common/$p" ]; then : > "common/$p"; fi; done
-          echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
+          if grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig; then echo "[OK] LRU_GEN=y"; fi
+          printf "\nCONFIG_LRU_GEN_ENABLED=y\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
+          echo "== 工具链/工具软链进 build-tools 目录 =="
+          BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
+          for t in make gcc g++ cc ld ld.bfd as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env sh; do src="$(command -v "$t" 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t" || true; fi; done
+          for d in "$KERNEL_ROOT"/prebuilts-master/clang/host/linux-x86/*/bin "$KERNEL_ROOT"/prebuilts/clang/host/linux-x86/*/bin "$GITHUB_WORKSPACE"/kernel-build-tools/*/bin; do if [ -d "$d" ]; then for f in "$d"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi; done
+          echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang | head -3 || true)"
 
       - name: 应用 Stock Config 伪装
         run: |
