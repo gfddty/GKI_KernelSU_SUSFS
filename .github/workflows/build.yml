@@ -449,27 +449,21 @@ jobs:
         run: |
           set -euo pipefail
           cd "$KERNEL_ROOT"
-          echo "=== 保存 AOSP build.config.* 以便复用（v1-v3 验证可用的构建配置/工具链 PATH）==="
-          rm -rf /tmp/aospcfg; mkdir -p /tmp/aospcfg
-          cp -f common/build.config.* /tmp/aospcfg/ 2>/dev/null || true
-          ls /tmp/aospcfg | head
-          echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/ ==="
+          echo "=== 克隆 simple_lmk(linux-5.10, MGLRU) 覆盖 common/（保留其自带 build.config，abi 才匹配）==="
           rm -rf common
           git clone --depth=1 -b linux-5.10 https://github.com/kerneltoast/simple_lmk common
           test -f common/arch/arm64/configs/gki_defconfig
           grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig && echo "[OK] gki_defconfig 含 CONFIG_LRU_GEN=y"
-          echo "=== 用 AOSP 的 build.config.* 覆盖 simple_lmk 的（复用可用构建环境；内核源码/defconfig/android abi 仍用 simple_lmk）==="
-          cp -f /tmp/aospcfg/* common/ 2>/dev/null || true
-          echo "== 安装 build 需要的系统工具 =="
+          echo "== 安装系统工具 =="
           for p in make device-tree-compiler lz4 zstd libelf-dev dwarves; do dpkg -s "$p" >/dev/null 2>&1 || sudo apt-get install -y "$p" >/dev/null 2>&1 || true; done
-          echo "== 软链系统工具进 build-tools 目录（含 uname/clang 兜底）=="
+          echo "== 软链系统工具 + clang 进 build-tools 目录（该目录在 PATH 首位）=="
           BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
-          for t in make gcc g++ cc ld as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env; do
+          for t in make gcc g++ cc ld as ar nm objcopy objdump strip readelf nproc readlink realpath uname basename dirname rm cp mv mkdir rmdir cat sed awk gawk grep egrep find xargs sort uniq head tail cut tr wc tee touch chmod chown ln install tar gzip bzip2 xz zstd lz4 python3 python perl bc bison flex m4 diff patch git pahole depmod modprobe openssl rsync cpio dtc file which env sh; do
             src="$(command -v $t 2>/dev/null || true)"; if [ -n "$src" ] && [ ! -e "$BD/$t" ]; then ln -sf "$src" "$BD/$t"; fi
           done
-          CD="$KERNEL_ROOT/prebuilts/clang/host/linux-x86/clang-r450784e/bin"; echo "clang dir: $(ls "$CD" 2>/dev/null | wc -l) files"
-          for f in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-strip llvm-readelf; do if [ -e "$CD/$f" ] && [ ! -e "$BD/$f" ]; then ln -sf "$CD/$f" "$BD/$f"; fi; done
-          echo "BD=$(ls "$BD" | wc -l) files; clang=$(command -v clang || echo MISSING)"
+          CD="$KERNEL_ROOT/prebuilts/clang/host/linux-x86/clang-r450784e/bin"; echo "clang dir files: $(ls "$CD" 2>/dev/null | wc -l)"
+          for f in clang clang++ ld.lld lld llvm-ar llvm-nm llvm-objcopy llvm-objdump llvm-strip llvm-readelf llvm-strip llvm-as; do if [ -e "$CD/$f" ] && [ ! -e "$BD/$f" ]; then ln -sf "$CD/$f" "$BD/$f"; fi; done
+          echo "BD=$(ls "$BD" | wc -l) files; BD clang -> $(readlink -f "$BD/clang" 2>/dev/null || echo MISSING)"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
 
       - name: 应用 Stock Config 伪装
