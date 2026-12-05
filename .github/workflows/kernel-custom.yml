@@ -120,6 +120,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_slmk_mglru:
+        description: "使用 simple_lmk(5.10.168) 内核源码以启用 MGLRU" 
+        required: false
+        type: boolean
+        default: false
       droidspaces_ntsync:
         description: "启用 Droidspaces 容器 NTSync 支持（需启用 Droidspaces）"
         required: false
@@ -228,6 +233,7 @@ jobs:
       droidspaces: ${{ inputs.droidspaces || 'off' }}
       droidspaces_ntsync: ${{ inputs.droidspaces_ntsync || false }}
       artifact_upload_mode: ${{ inputs.artifact_upload_mode }}
+      use_slmk_mglru: ${{ inputs.use_slmk_mglru || false }}
 
   get-ksu-manager:
     uses: ./.github/workflows/get-manager.yml
