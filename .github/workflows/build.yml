@@ -464,6 +464,7 @@ jobs:
           for d in "$KERNEL_ROOT"/prebuilts-master/clang/host/linux-x86/*/bin "$KERNEL_ROOT"/prebuilts/clang/host/linux-x86/*/bin "$GITHUB_WORKSPACE"/kernel-build-tools/*/bin; do case "$d" in *clang-3289846*) continue;; esac; if [ -d "$d" ]; then for f in "$d"/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; fi; done
           for CLB in "$KERNEL_ROOT"/prebuilts-master/clang/host/linux-x86/clang-r416183b/bin "$KERNEL_ROOT"/prebuilts/clang/host/linux-x86/clang-r416183b/bin; do if [ -d "$CLB" ]; then for f in "$CLB"/*; do b="$(basename "$f")"; ln -sf "$f" "$BD/$b" || true; done; echo "overrode clang from $CLB"; break; fi; done
           echo "BD clang -> $(readlink -f "$BD/clang" 2>/dev/null || echo MISSING)"
+          echo "BD all-system-tools: 补齐 /usr/bin /bin 全部工具"; for f in /usr/bin/* /bin/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; echo "BD now $(ls "$BD" | wc -l) files"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang | head -3 || true)"
 
       - name: 应用 Stock Config 伪装
