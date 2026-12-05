@@ -454,6 +454,14 @@ jobs:
           git clone --depth=1 -b linux-5.10 https://github.com/kerneltoast/simple_lmk common
           test -f common/arch/arm64/configs/gki_defconfig
           grep -q "^CONFIG_LRU_GEN=y" common/arch/arm64/configs/gki_defconfig && echo "[OK] simple_lmk gki_defconfig 含 CONFIG_LRU_GEN=y"
+          echo "== 修补 build.config 的 PATH（simple_lmk 旧配置会丢 coreutils）=="
+          for f in build.config.common build.config.aarch64 build.config.gki; do
+            if [ -f "common/$f" ]; then
+              sed -i -E 's|^(PATH=.*)$|\1:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin|' "common/$f" || true
+              echo "patched $f";
+            fi
+          done
+          grep -n '^PATH=' common/build.config.common || true
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
 
       - name: 应用 Stock Config 伪装
