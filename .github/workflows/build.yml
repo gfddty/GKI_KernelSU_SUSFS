@@ -457,6 +457,7 @@ jobs:
           printf "\nCONFIG_LRU_GEN_ENABLED=y\n# CONFIG_DEBUG_INFO_BTF is not set\n" >> common/arch/arm64/configs/gki_defconfig
           echo "== 工具链/工具软链进 build-tools 目录 =="
           BD="$KERNEL_ROOT/build/kernel/build-tools/path/linux-x86"; mkdir -p "$BD"
+          sudo apt-get install -y libyaml-dev pkg-config python3-dev libfdt-dev device-tree-compiler lz4 zstd libelf-dev dwarves bc bison flex libssl-dev >/dev/null 2>&1 || true
           sudo apt-get install -y libncurses5 libtinfo5 >/dev/null 2>&1 || true
           for l in ncurses tinfo; do if [ -e /usr/lib/x86_64-linux-gnu/lib$l.so.6 ] && [ ! -e /usr/lib/x86_64-linux-gnu/lib$l.so.5 ]; then sudo ln -sf /usr/lib/x86_64-linux-gnu/lib$l.so.6 /usr/lib/x86_64-linux-gnu/lib$l.so.5; fi; done
           echo "libncurses.so.5 prepared: $(ls -l /usr/lib/x86_64-linux-gnu/libncurses.so.5 2>/dev/null || echo missing)"
