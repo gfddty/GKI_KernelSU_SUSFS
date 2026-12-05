@@ -1810,19 +1810,19 @@ jobs:
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT"
-          echo "=== 用原版能开机的 .config 覆盖 defconfig ==="
-          cp "$GITHUB_WORKSPACE/config/base-phantom-5.10.269.config" common/arch/arm64/configs/phantom_base_defconfig
-          D=common/arch/arm64/configs/phantom_base_defconfig
-          echo "=== 关掉 KMI 裁剪（TRIM_UNUSED_KSYMS 会删符号导致 vendor 模块加载失败=卡 logo）==="
+          D=common/arch/arm64/configs/gki_defconfig
+          echo "=== 用原版能开机的 .config 覆盖 gki_defconfig ==="
+          cp "$GITHUB_WORKSPACE/config/base-phantom-5.10.269.config" "$D"
+          echo "=== 关掉 KMI 符号裁剪（TRIM_UNUSED_KSYMS 删符号 -> vendor 模块加载失败 -> 卡 logo）==="
           sed -i 's/^CONFIG_TRIM_UNUSED_KSYMS=y/# CONFIG_TRIM_UNUSED_KSYMS is not set/' "$D" || true
           grep -q '^# CONFIG_TRIM_UNUSED_KSYMS is not set' "$D" || echo '# CONFIG_TRIM_UNUSED_KSYMS is not set' >> "$D"
           sed -i '/^CONFIG_UNUSED_KSYMS_WHITELIST=/d' "$D" || true
           for f in common/build.config.gki common/build.config.gki.aarch64 common/build.config.common; do
-            [ -f "$f" ] && sed -i 's/^TRIM_NONLISTED_KMI=.*/TRIM_NONLISTED_KMI=0/; s/^KMI_ENFORCED=.*/KMI_ENFORCED=0/' "$f" || true
+            if [ -f "$f" ]; then sed -i 's/^TRIM_NONLISTED_KMI=.*/TRIM_NONLISTED_KMI=0/; s/^KMI_ENFORCED=.*/KMI_ENFORCED=0/' "$f" || true; fi
           done
           echo "TRIM_NONLISTED_KMI=0" >> "$GITHUB_ENV"
           echo "KMI_ENFORCED=0" >> "$GITHUB_ENV"
-          echo "=== 仅做安全优化：关调试插桩 + HZ=300 ==="
+          echo "=== 仅安全优化：关调试插桩 + HZ=300 ==="
           for c in CONFIG_UBSAN CONFIG_UBSAN_TRAP CONFIG_UBSAN_SANITIZE_ALL CONFIG_UBSAN_BOUNDS CONFIG_UBSAN_ARRAY_BOUNDS CONFIG_UBSAN_LOCAL_BOUNDS CONFIG_KASAN CONFIG_KFENCE CONFIG_DEBUG_LIST CONFIG_BUG_ON_DATA_CORRUPTION CONFIG_SCHED_DEBUG CONFIG_SCHEDSTATS CONFIG_INIT_ON_ALLOC_DEFAULT_ON; do
             if grep -q "^${c}=y" "$D"; then sed -i "s/^${c}=y$/# ${c} is not set/" "$D"; echo "  off $c"; fi
           done
@@ -1830,8 +1830,7 @@ jobs:
           sed -i 's/^CONFIG_HZ_250=y/# CONFIG_HZ_250 is not set/' "$D" || true
           sed -i 's/^# CONFIG_HZ_300 is not set/CONFIG_HZ_300=y/' "$D" || true
           grep -q '^CONFIG_HZ_300=y' "$D" || echo 'CONFIG_HZ_300=y' >> "$D"
-          echo "DEFCONFIG_NAME=phantom_base_defconfig" >> "$GITHUB_ENV"
-          echo "=== 校验关键项 ==="
+          echo "=== 关键项校验 ==="
           grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|PID_NS|POSIX_MQUEUE|MODULES)=|^# CONFIG_TRIM_UNUSED_KSYMS|^CONFIG_HZ=|^CONFIG_KSU=|^CONFIG_KSU_SUSFS=' "$D" || true
       - name: 编译内核
         id: compile_kernel
