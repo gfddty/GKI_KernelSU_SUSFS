@@ -88,6 +88,10 @@ on:
         required: false
         type: boolean
         default: false
+      use_kmi_tree:
+        required: false
+        type: boolean
+        default: false
       supp_op:
         required: false
         type: boolean
@@ -449,7 +453,7 @@ jobs:
           echo "TAG_FALLBACK=$TAG_FALLBACK" >> $GITHUB_ENV
 
       - name: 替换为 Star-ZER0 已注册 KMI 源码树（兼容厂商模块）
-        if: ${{ inputs.use_slmk_mglru }}
+        if: ${{ inputs.use_kmi_tree }}
         run: |
           set -eo pipefail
           cd "$KERNEL_ROOT"
