@@ -461,6 +461,11 @@ jobs:
           rm -rf common
           git clone --depth=1 -b "${ZER0_REF:-android12-5.10-2026-04_r1}" https://github.com/Star-ZER0/android_gki_kernel_5.10_common common
           test -f common/arch/arm64/configs/gki_defconfig
+          echo "== 强制 HZ=250（标准 GKI 节拍）=="
+          sed -i 's/^CONFIG_HZ=.*/CONFIG_HZ=250/' common/arch/arm64/configs/gki_defconfig 2>/dev/null || true
+          sed -i 's/^CONFIG_HZ_300=y/# CONFIG_HZ_300 is not set/' common/arch/arm64/configs/gki_defconfig 2>/dev/null || true
+          grep -q '^CONFIG_HZ_250=y' common/arch/arm64/configs/gki_defconfig || echo 'CONFIG_HZ_250=y' >> common/arch/arm64/configs/gki_defconfig
+          echo "HZ: $(grep -E '^CONFIG_HZ' common/arch/arm64/configs/gki_defconfig | tr '\n' ' ')"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"
           echo "== KMI 符号表 =="; ls -l common/android/abi_gki_aarch64* | head -20 || true
           echo "== build.config 与模块黑名单 =="; ls common/build.config* 2>/dev/null | head || true
