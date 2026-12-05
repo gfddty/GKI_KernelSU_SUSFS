@@ -125,6 +125,11 @@ on:
         required: false
         type: boolean
         default: false
+      safe_mode:
+        description: "安全模式：仅关调试插桩，不加额外补丁/激进配置（用于排查开不了机）"
+        required: false
+        type: boolean
+        default: false
       droidspaces_ntsync:
         description: "启用 Droidspaces 容器 NTSync 支持（需启用 Droidspaces）"
         required: false
@@ -234,6 +239,7 @@ jobs:
       droidspaces_ntsync: ${{ inputs.droidspaces_ntsync || false }}
       artifact_upload_mode: ${{ inputs.artifact_upload_mode }}
       use_slmk_mglru: ${{ inputs.use_slmk_mglru || false }}
+      safe_mode: ${{ inputs.safe_mode || false }}
 
   get-ksu-manager:
     uses: ./.github/workflows/get-manager.yml
