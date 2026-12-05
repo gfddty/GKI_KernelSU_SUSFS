@@ -992,6 +992,20 @@ jobs:
           done
           echo "GKID patches applied=$APPLIED skipped=$SKIPPED"
 
+      - name: 应用 WildKernels 额外性能补丁（非致命）
+        run: |
+          set -eo pipefail
+          cd "$KERNEL_ROOT/common"
+          rm -rf /tmp/wk; if ! git clone --depth=1 https://github.com/WildKernels/kernel_patches.git /tmp/wk; then echo "clone fail, skip"; exit 0; fi
+          P=/tmp/wk/common; A=0; S=0
+          for f in force_tcp_nodelay.patch mem_opt_prefetch.patch clear_page_16bytes_align.patch optimise_memcmp.patch file_struct_8bytes_align.patch adjust_cpu_scan_order.patch avoid_extra_s2idle_wake_attempts.patch reduce_pci_pme_wakeups.patch silence_irq_cpu_logspam.patch reduce_freeze_timeout.patch use_unlikely_wrap_cpufreq.patch f2fs_reduce_congestion.patch f2fs_enlarge_min_fsync_blocks.patch reduce_gc_thread_sleep_time.patch; do
+            if [ -f "$P/$f" ]; then
+              if patch -p1 --forward --dry-run < "$P/$f" >/dev/null 2>&1; then patch -p1 --forward --no-backup-if-mismatch < "$P/$f" >/dev/null 2>&1 && { echo "[OK] $f"; A=$((A+1)); } || { echo "[FAIL] $f"; S=$((S+1)); }; else echo "[SKIP-drift] $f"; S=$((S+1)); fi
+            else echo "[MISS] $f"; fi
+          done
+          echo "WildKernels extra applied=$A skipped=$S"
+
+
 
 
 
