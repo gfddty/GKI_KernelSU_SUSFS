@@ -991,8 +991,8 @@ jobs:
           APPLIED=0; SKIPPED=0
           for f in 0004-feat-lib-string-optimized-mem-operations.patch 0006-fs-Reduce-cache-pressure.patch 0007-arm64-lib-Memory-utilities-optimization.patch 0008-arm64-lib-Optimize-memcmp.patch 0009-alarmtimer-Minimize-wakeup-time.patch 0010-int_sqrt-Improve-3x-faster-integer-sqrt.patch 0017-arm64-Align-clear_page-to-16-bytes.patch 0020-sched-fair-Disable-CACHE_HOT_BUDDY-to-leverage-Dynam.patch 0021-feat-increase-the-ext4-default-commit-age.patch 0022-net-sock-increase-default-number-of-_SK_MEM_PACKETS-.patch 0024-printk-Silence-useless-system-log-spam.patch; do
             if [ -f "$P/$f" ]; then
-              if patch -p1 --forward --fuzz=3 --dry-run < "$P/$f" >/dev/null 2>&1; then
-                patch -p1 --forward --fuzz=3 --no-backup-if-mismatch < "$P/$f" >/dev/null 2>&1 && { echo "[OK] $f"; APPLIED=$((APPLIED+1)); } || { echo "[FAIL] $f"; SKIPPED=$((SKIPPED+1)); }
+              if patch -p1 --forward --dry-run < "$P/$f" >/dev/null 2>&1; then
+                patch -p1 --forward --no-backup-if-mismatch < "$P/$f" >/dev/null 2>&1 && { echo "[OK] $f"; APPLIED=$((APPLIED+1)); } || { echo "[FAIL] $f"; SKIPPED=$((SKIPPED+1)); }
               else echo "[SKIP-drift] $f"; SKIPPED=$((SKIPPED+1)); fi
             else echo "[MISS] $f"; fi
           done
@@ -1004,12 +1004,18 @@ jobs:
           cd "$KERNEL_ROOT/common"
           rm -rf /tmp/wk; if ! git clone --depth=1 https://github.com/WildKernels/kernel_patches.git /tmp/wk; then echo "clone fail, skip"; exit 0; fi
           P=/tmp/wk/common; A=0; S=0
-          for f in force_tcp_nodelay.patch mem_opt_prefetch.patch clear_page_16bytes_align.patch optimise_memcmp.patch file_struct_8bytes_align.patch adjust_cpu_scan_order.patch avoid_extra_s2idle_wake_attempts.patch reduce_pci_pme_wakeups.patch silence_irq_cpu_logspam.patch reduce_freeze_timeout.patch use_unlikely_wrap_cpufreq.patch f2fs_reduce_congestion.patch f2fs_enlarge_min_fsync_blocks.patch reduce_gc_thread_sleep_time.patch Samsung/optimise_noneon_memcmp_android12_5.10.patch; do
+          for f in force_tcp_nodelay.patch mem_opt_prefetch.patch clear_page_16bytes_align.patch optimise_memcmp.patch file_struct_8bytes_align.patch adjust_cpu_scan_order.patch avoid_extra_s2idle_wake_attempts.patch reduce_pci_pme_wakeups.patch silence_irq_cpu_logspam.patch reduce_freeze_timeout.patch use_unlikely_wrap_cpufreq.patch f2fs_reduce_congestion.patch f2fs_enlarge_min_fsync_blocks.patch reduce_gc_thread_sleep_time.patch; do
             if [ -f "$P/$f" ]; then
               if patch -p1 --forward --dry-run < "$P/$f" >/dev/null 2>&1; then patch -p1 --forward --no-backup-if-mismatch < "$P/$f" >/dev/null 2>&1 && { echo "[OK] $f"; A=$((A+1)); } || { echo "[FAIL] $f"; S=$((S+1)); }; else echo "[SKIP-drift] $f"; S=$((S+1)); fi
             else echo "[MISS] $f"; fi
           done
           echo "WildKernels extra applied=$A skipped=$S"
+          # 单独：5.10 专用非 exynos memcmp 优化（允许 fuzz）
+          for f in Samsung/optimise_noneon_memcmp_android12_5.10.patch; do
+            if [ -f "$P/$f" ]; then
+              if patch -p1 --forward --fuzz=3 --dry-run < "$P/$f" >/dev/null 2>&1; then patch -p1 --forward --fuzz=3 --no-backup-if-mismatch < "$P/$f" >/dev/null 2>&1 && echo "[OK extra] $f" || echo "[FAIL extra] $f"; else echo "[SKIP extra] $f"; fi
+            fi
+          done
 
 
 
