@@ -955,6 +955,10 @@ jobs:
           grep -q '^CONFIG_HZ_300=y' "$DEFCONFIG" || echo 'CONFIG_HZ_300=y' >> "$DEFCONFIG"
           grep -q '^# CONFIG_HZ_250 is not set' "$DEFCONFIG" || echo '# CONFIG_HZ_250 is not set' >> "$DEFCONFIG"
           echo "HZ: $(grep -E '^CONFIG_HZ' "$DEFCONFIG" | tr '\n' ' ')"
+          # 启用 KSM（按用户要求；SHMEM/COMPACTION/MEMCG 已=y）
+          sed -i 's/^# CONFIG_KSM is not set/CONFIG_KSM=y/' "$DEFCONFIG" 2>/dev/null || true
+          grep -q '^CONFIG_KSM=y' "$DEFCONFIG" || echo 'CONFIG_KSM=y' >> "$DEFCONFIG"
+          echo "KSM line: $(grep -E '^CONFIG_KSM' "$DEFCONFIG" | tr '\n' ' ')"
           echo "=== 优化配置应用完成 ==="
 
       - name: 修复 SUSFS fs/stat.c（5.10.276 上下文漂移）
