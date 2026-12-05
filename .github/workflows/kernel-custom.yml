@@ -130,6 +130,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_kmi_tree:
+        description: "使用 Star-ZER0 android12-5.10 已注册 KMI 源码树（修复厂商模块不兼容）"
+        required: false
+        type: boolean
+        default: false
       droidspaces_ntsync:
         description: "启用 Droidspaces 容器 NTSync 支持（需启用 Droidspaces）"
         required: false
@@ -240,6 +245,7 @@ jobs:
       artifact_upload_mode: ${{ inputs.artifact_upload_mode }}
       use_slmk_mglru: ${{ inputs.use_slmk_mglru || false }}
       safe_mode: ${{ inputs.safe_mode || false }}
+      use_kmi_tree: ${{ inputs.use_kmi_tree || false }}
 
   get-ksu-manager:
     uses: ./.github/workflows/get-manager.yml
