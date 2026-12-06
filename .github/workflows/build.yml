@@ -92,6 +92,10 @@ on:
         required: false
         type: boolean
         default: false
+      phantom_cfg:
+        required: false
+        type: boolean
+        default: false
       supp_op:
         required: false
         type: boolean
@@ -496,6 +500,12 @@ jobs:
           echo "BD all-system-tools: 补齐 /usr/bin /bin 全部工具"; for f in /usr/bin/* /bin/*; do b="$(basename "$f")"; if [ ! -e "$BD/$b" ]; then ln -sf "$f" "$BD/$b" || true; fi; done; echo "BD now $(ls "$BD" | wc -l) files"
           echo "kernelversion = $(make -s -C common kernelversion 2>/dev/null || echo unknown)"; echo "BD clang: $(ls "$BD" 2>/dev/null | grep -i clang | head -3 || true)"
 
+      - name: 使用 phantom 原版内核配置（同源，兼容厂商模块）
+        if: ${{ inputs.phantom_cfg }}
+        run: |
+          set -eo pipefail
+          cp "$GITHUB_WORKSPACE/config/phantom_defconfig" "$KERNEL_ROOT/common/arch/arm64/configs/gki_defconfig"
+          echo "phantom config applied: $(grep -E '^CONFIG_HZ=' "$KERNEL_ROOT/common/arch/arm64/configs/gki_defconfig") $(grep -E '^# CONFIG_TRIM_UNUSED_KSYMS' "$KERNEL_ROOT/common/arch/arm64/configs/gki_defconfig")"
       - name: 应用 Stock Config 伪装
         run: |
           STOCK_SRC="$GITHUB_WORKSPACE/config/stock_defconfig"
@@ -971,6 +981,7 @@ jobs:
         run: cp "$DEFCONFIG" "$DEFCONFIG.orig"
 
       - name: 应用性能优化（关闭调试插桩）
+        if: ${{ !inputs.phantom_cfg }}
         run: |
           set -euo pipefail
           echo "=== 应用性能优化：关闭调试/插桩配置 ==="
