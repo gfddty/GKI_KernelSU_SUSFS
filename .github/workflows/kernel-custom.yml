@@ -135,6 +135,11 @@ on:
         required: false
         type: boolean
         default: false
+      phantom_cfg:
+        description: "使用 phantom 原版内核配置（同源，兼容厂商模块）"
+        required: false
+        type: boolean
+        default: false
       droidspaces_ntsync:
         description: "启用 Droidspaces 容器 NTSync 支持（需启用 Droidspaces）"
         required: false
@@ -246,6 +251,7 @@ jobs:
       use_slmk_mglru: ${{ inputs.use_slmk_mglru || false }}
       safe_mode: ${{ inputs.safe_mode || false }}
       use_kmi_tree: ${{ inputs.use_kmi_tree || false }}
+      phantom_cfg: ${{ inputs.phantom_cfg || false }}
 
   get-ksu-manager:
     uses: ./.github/workflows/get-manager.yml
