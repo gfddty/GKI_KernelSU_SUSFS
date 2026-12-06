@@ -1878,6 +1878,17 @@ jobs:
           for c in CONFIG_IP_SET CONFIG_IP_SET_BITMAP_IP CONFIG_IP_SET_BITMAP_IPMAC CONFIG_IP_SET_BITMAP_PORT CONFIG_IP_SET_HASH_IP CONFIG_IP_SET_HASH_IPMARK CONFIG_IP_SET_HASH_IPPORT CONFIG_IP_SET_HASH_IPPORTIP CONFIG_IP_SET_HASH_IPPORTNET CONFIG_IP_SET_HASH_IPMAC CONFIG_IP_SET_HASH_MAC CONFIG_IP_SET_HASH_NETPORTNET CONFIG_IP_SET_HASH_NET CONFIG_IP_SET_HASH_NETNET CONFIG_IP_SET_HASH_NETPORT CONFIG_IP_SET_HASH_NETIFACE CONFIG_IP_SET_LIST_SET; do setcfg "$c" y; done
           echo "=== 9) IO 调度 ==="
           for c in CONFIG_MQ_IOSCHED_KYBER CONFIG_IOSCHED_BFQ CONFIG_IOSCHED_DEADLINE; do setcfg "$c" y; done
+          echo "=== 11) 强制 vermagic 与原版逐字符一致（vendor 模块加载的关键！）==="
+          # 原版: 5.10.269-android12-phantom-gki
+          # 做法: Makefile SUBLEVEL=269, LOCALVERSION=-android12-phantom-gki, LOCALVERSION_AUTO=n
+          sed -i 's/^SUBLEVEL[[:space:]]*=.*/SUBLEVEL = 269/' common/Makefile 2>/dev/null || true
+          grep -n '^SUBLEVEL' common/Makefile || true
+          # 关掉自动 git hash 后缀（-gxxxx），改 CONFIG_LOCALVERSION
+          sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-android12-phantom-gki"/' "$D"
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=y/# CONFIG_LOCALVERSION_AUTO is not set/' "$D" || true
+          echo "vermagic lines:"; grep -E '^CONFIG_LOCALVERSION|^# CONFIG_LOCALVERSION_AUTO' "$D"
+          echo "=== 12) 最终 vermagic 预期: 5.10.269-android12-phantom-gki ==="
+
           echo "=== 10) 关键项校验（必须全对，否则会卡logo）==="
           grep -E '^CONFIG_(DEVTMPFS|SYSVIPC|PID_NS|POSIX_MQUEUE|MODULES|KSU|KSU_SUSFS)=|^# CONFIG_TRIM_UNUSED_KSYMS|^CONFIG_HZ=|^CONFIG_DEFAULT_TCP_CONG|^CONFIG_ZRAM=|^CONFIG_ZSMALLOC=|^CONFIG_KSM=' "$D" || true
       - name: 最终 HZ=250（编译前，覆盖所有来源）
